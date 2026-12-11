@@ -1,7 +1,7 @@
 const name = "Developer";
 
 function greet(person) {
-	return 'Hello, '+person+'!';
+	return `Hello, ${person}!`;
 }
 
 console.log(greet(name));
