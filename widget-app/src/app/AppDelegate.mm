@@ -1,4 +1,7 @@
 #import "AppDelegate.h"
+#define TIME_WIDGET "Time and Weather"
+#define NOTES_WIDGET "Notes"
+
 
 static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
     NSView *content = window.contentView;
@@ -26,6 +29,7 @@ static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
+    //create the main widgets launcher window
     _launcher = [[NSWindow alloc]
         initWithContentRect:NSMakeRect(0, 0, 460, 240)
                   styleMask:NSWindowStyleMaskTitled |
@@ -38,14 +42,16 @@ static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
     _launcher.contentMinSize = NSMakeSize(320, 180);
     _launcher.releasedWhenClosed = NO;
     _launcher.delegate = self;
-
+    _launcher.alphaValue = 0.9;
+    
+    //create the buttons, text field, and put them inside horizontal or vertical stack views.
     NSTextField *heading = [NSTextField labelWithString:@"Widgets!"];
     heading.font = [NSFont boldSystemFontOfSize:28];
 
-    _clockButton = [NSButton buttonWithTitle:@"Time"
+    _clockButton = [NSButton buttonWithTitle:@TIME_WIDGET
                                      target:self
                                      action:@selector(toggleClock:)];
-    _notesButton = [NSButton buttonWithTitle:@"Notes App"
+    _notesButton = [NSButton buttonWithTitle:@NOTES_WIDGET
                                      target:self
                                      action:@selector(toggleNotes:)];
     [_clockButton setButtonType:NSButtonTypePushOnPushOff];
@@ -68,6 +74,7 @@ static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
 
     NSView *content = _launcher.contentView;
     [content addSubview:layout];
+
     [NSLayoutConstraint activateConstraints:@[
         [layout.centerXAnchor constraintEqualToAnchor:content.centerXAnchor],
         [layout.centerYAnchor constraintEqualToAnchor:content.centerYAnchor]
@@ -114,7 +121,7 @@ static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
     }
 
     if (!_clockWindow) {
-        _clockWindow = [self newWidgetWindowWithTitle:@"Time"
+        _clockWindow = [self newWidgetWindowWithTitle:@TIME_WIDGET
                                                 size:NSMakeSize(260, 80)];
         _clockLabel = [NSTextField labelWithString:@""];
         _clockLabel.alignment = NSTextAlignmentCenter;
@@ -136,7 +143,8 @@ static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
     [self showWidget:_clockWindow onRight:NO];
     sender.state = NSControlStateValueOn;
     [self updateClock:nil];
-
+    
+    //make the time update automatically. NSTimer calls our "updateClock" method in its selector section every second.
     _clockTimer = [NSTimer scheduledTimerWithTimeInterval:1.0
                                                   target:self
                                                 selector:@selector(updateClock:)
@@ -155,7 +163,7 @@ static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
     }
 
     if (!_notesWindow) {
-        _notesWindow = [self newWidgetWindowWithTitle:@"Notes App"
+        _notesWindow = [self newWidgetWindowWithTitle:@NOTES_WIDGET
                                                 size:NSMakeSize(320, 240)];
         NSScrollView *scrollView = [NSTextView scrollableTextView];
         NSTextView *editor = (NSTextView *)scrollView.documentView;

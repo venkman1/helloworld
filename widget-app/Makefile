@@ -11,7 +11,7 @@ OBJ_DIR := $(BUILD_DIR)/obj
 APP := $(BUILD_DIR)/widget-app
 TEST := $(BUILD_DIR)/widgets-smoke-tests1
 
-# Add widget implementations here as you extract them.
+# Add widget implementations here as we build more.
 SHARED_SOURCES := src/app/AppDelegate.mm
 SHARED_OBJECTS := $(patsubst %.mm,$(OBJ_DIR)/%.o,$(SHARED_SOURCES))
 
@@ -29,6 +29,8 @@ DEBUG_FLAGS := -g -O1 -fno-omit-frame-pointer \
 widget: $(APP)
 
 tests: $(TEST)
+
+all: widget tests
 
 $(APP): $(APP_OBJECTS)
 $(TEST): $(TEST_OBJECTS)

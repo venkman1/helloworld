@@ -13,7 +13,7 @@ quits the app.
 ## Build and run
 
 Requires macOS and the Xcode Command Line Tools. Run these commands from
-the project root.
+the project root. Note that "make all" builds both the widget-app as well as the widgets-smoke-tests1 under build.
 
 ```sh
 make widget
