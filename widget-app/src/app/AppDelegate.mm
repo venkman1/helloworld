@@ -37,7 +37,8 @@ static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
         : 20.0;
 
     NSTextField *heading = [NSTextField labelWithString:@"Widgets!"];
-    heading.font = [NSFont boldSystemFontOfSize:28];
+    heading.font = [NSFont boldSystemFontOfSize:([NSFont systemFontSize] + 10)];
+
     heading.alignment = NSTextAlignmentCenter;
 
     _clockButton = [NSButton buttonWithTitle:@TIME_WIDGET
