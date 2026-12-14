@@ -86,11 +86,13 @@ static void SendCommand(NSWindow *window, NSString *key, unsigned short keyCode)
     NSWindow *launcher = NSApp.keyWindow;
     Check(launcher.isVisible && [launcher.title isEqualToString:@"Widgets!"],
           "Expected a visible Widgets! launcher");
-
+    
+    //Check if buttons exist, and if they are two distinct buttons.
     NSButton *notes = FindButton(launcher.contentView, @"Notes");
     NSButton *time = FindButton(launcher.contentView, @"Time");
     Check(notes && time && notes != time, "Expected distinct Notes and Time buttons");
 
+    //for each button, check their "toggle" capability.
     for (NSButton *button in @[notes, time]) {
         [button performClick:nil];
         NSWindow *widget = VisibleWidget(launcher);
@@ -101,7 +103,8 @@ static void SendCommand(NSWindow *window, NSString *key, unsigned short keyCode)
         Check(!widget.isVisible, "Clicking the same button again should close the widget");
         Check(button.state == NSControlStateValueOff, "Toggle should be off");
     }
-
+    
+    //check if notes button opens the notes widget window; also check if cmdw and cmdq shortcuts work.
     [notes performClick:nil];
     NSWindow *widget = VisibleWidget(launcher);
     Check(widget != nil, "Expected Notes to reopen");
@@ -158,5 +161,7 @@ int main(int argc, const char *argv[]) {
         [app run];
         Check(NO, "App event loop returned before normal termination");
     }
+
+    //If we get here, AppKit did not quit the process/app normally.
     return EXIT_FAILURE;
 }
