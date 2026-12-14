@@ -29,7 +29,7 @@ static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
-    //create the main widgets launcher window
+    /*
     _launcher = [[NSWindow alloc]
         initWithContentRect:NSMakeRect(0, 0, 460, 240)
                   styleMask:NSWindowStyleMaskTitled |
@@ -81,6 +81,83 @@ static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
     ]];
 
     [_launcher center];
+    [_launcher makeKeyAndOrderFront:nil];
+    [NSApp activateIgnoringOtherApps:YES];
+    */
+
+    //new code
+    NSScreen *screen = NSScreen.mainScreen;
+
+    // Scale the outer padding slightly on larger displays.
+    CGFloat padding = screen
+        ? MIN(28.0, MAX(16.0, NSWidth(screen.visibleFrame) * 0.015))
+        : 20.0;
+
+    NSTextField *heading = [NSTextField labelWithString:@"Widgets!"];
+    heading.font = [NSFont boldSystemFontOfSize:28];
+    heading.alignment = NSTextAlignmentCenter;
+
+    _clockButton = [NSButton buttonWithTitle:@TIME_WIDGET
+                                     target:self
+                                     action:@selector(toggleClock:)];
+    _notesButton = [NSButton buttonWithTitle:@NOTES_WIDGET
+                                     target:self
+                                     action:@selector(toggleNotes:)];
+    [_clockButton setButtonType:NSButtonTypePushOnPushOff];
+    [_notesButton setButtonType:NSButtonTypePushOnPushOff];
+
+    NSStackView *buttons = [NSStackView stackViewWithViews:@[
+        _clockButton, _notesButton
+    ]];
+    buttons.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    buttons.alignment = NSLayoutAttributeCenterY;
+    buttons.spacing = 12.0;
+
+    NSStackView *layout = [NSStackView stackViewWithViews:@[
+        heading, buttons 
+    ]];
+    layout.orientation = NSUserInterfaceLayoutOrientationVertical;
+    layout.alignment = NSLayoutAttributeCenterX;
+    layout.spacing = 16.0;
+    layout.translatesAutoresizingMaskIntoConstraints = NO;
+
+    // Measure the controls at their natural sizes and add padding on all sides.
+    NSSize fitting = layout.fittingSize;
+    NSRect contentRect = NSIntegralRect(NSMakeRect(
+        0, 0, fitting.width + 2 * padding, fitting.height + 2 * padding));
+
+    //create the main widgets launcher window
+    _launcher = [[NSWindow alloc]
+        initWithContentRect:contentRect
+                  styleMask:NSWindowStyleMaskTitled |
+                            NSWindowStyleMaskClosable |
+                            NSWindowStyleMaskMiniaturizable |
+                            NSWindowStyleMaskResizable
+                    backing:NSBackingStoreBuffered
+                      defer:NO];
+    _launcher.title = @"Widgets!";
+    _launcher.contentMinSize = contentRect.size;
+    _launcher.releasedWhenClosed = NO;
+    _launcher.delegate = self;
+
+    // Keep the controls centered if the user enlarges the window.
+    NSView *content = _launcher.contentView;
+    [content addSubview:layout];
+    [NSLayoutConstraint activateConstraints:@[
+        [layout.centerXAnchor constraintEqualToAnchor:content.centerXAnchor],
+        [layout.centerYAnchor constraintEqualToAnchor:content.centerYAnchor]
+    ]];
+
+    if (screen) {
+        NSRect area = screen.visibleFrame;
+        NSRect frame = _launcher.frame; // Includes the title bar.
+        [_launcher setFrameOrigin:NSMakePoint(
+            NSMidX(area) - NSWidth(frame) / 2.0,
+            NSMidY(area) - NSHeight(frame) / 2.0)];
+    } else {
+        [_launcher center];
+    }
+
     [_launcher makeKeyAndOrderFront:nil];
     [NSApp activateIgnoringOtherApps:YES];
 }
