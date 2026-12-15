@@ -11,6 +11,8 @@ static void Check(BOOL passed, const char *message) {
     if (!passed) {
         std::fprintf(stderr, "FAIL: %s\n", message);
         std::exit(EXIT_FAILURE);
+    } else {
+        std::fprintf(stdout, "PASS: %s\n", message);
     }
 }
 
