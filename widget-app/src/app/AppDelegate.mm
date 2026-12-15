@@ -1,4 +1,5 @@
 #import "AppDelegate.h"
+#import "widgets/WidgetRegistry.h"
 #define TIME_WIDGET "Time and Weather"
 #define NOTES_WIDGET "Notes"
 
@@ -19,13 +20,12 @@ static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
 
 @implementation AppDelegate {
     NSWindow *_launcher;
-    NSWindow *_clockWindow;
-    NSWindow *_notesWindow;
-    NSButton *_clockButton;
-    NSButton *_notesButton;
     NSTextField *_clockLabel;
     NSDateFormatter *_clockFormatter;
     NSTimer *_clockTimer;
+    NSArray<Class<WidgetDefinition>> *_widgetTypes;
+    NSMutableDictionary<NSString *, WidgetWindowController *> *_widgets;
+    NSMutableDictionary<NSString *, NSButton *> *_widgetButtons;
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
@@ -40,19 +40,27 @@ static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
     heading.font = [NSFont boldSystemFontOfSize:([NSFont systemFontSize] + 10)];
 
     heading.alignment = NSTextAlignmentCenter;
+    _widgetTypes = SupportedWidgetClasses();
+    _widgets = [NSMutableDictionary dictionary];
+    _widgetButtons = [NSMutableDictionary dictionary];
 
-    _clockButton = [NSButton buttonWithTitle:@TIME_WIDGET
-                                     target:self
-                                     action:@selector(toggleClock:)];
-    _notesButton = [NSButton buttonWithTitle:@NOTES_WIDGET
-                                     target:self
-                                     action:@selector(toggleNotes:)];
-    [_clockButton setButtonType:NSButtonTypePushOnPushOff];
-    [_notesButton setButtonType:NSButtonTypePushOnPushOff];
+    NSMutableArray<NSButton *> *launcherButtons = [NSMutableArray array];
+    for (Class<WidgetDefinition> type in _widgetTypes) {
+        NSButton *button = [NSButton buttonWithTitle:[type launcherTitle]
+                                         target:self
+                                         action:@selector(toggleWidget:)];
+        [button setButtonType:NSButtonTypePushOnPushOff];
 
-    NSStackView *buttons = [NSStackView stackViewWithViews:@[
-        _clockButton, _notesButton
-    ]];
+        button.identifier = [type widgetID];
+        _widgetButtons[button.identifier] = button;
+        [launcherButtons addObject:button];
+    }
+
+    NSStackView *buttons = [NSStackView stackViewWithViews:launcherButtons];
+    buttons.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    buttons.alignment = NSLayoutAttributeCenterY;
+    buttons.spacing = 12.0;
+
     buttons.orientation = NSUserInterfaceLayoutOrientationHorizontal;
     buttons.alignment = NSLayoutAttributeCenterY;
     buttons.spacing = 12.0;
@@ -106,21 +114,6 @@ static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
     [NSApp activateIgnoringOtherApps:YES];
 }
 
-- (NSWindow *)newWidgetWindowWithTitle:(NSString *)title size:(NSSize)size {
-    NSWindow *window = [[NSWindow alloc]
-        initWithContentRect:NSMakeRect(0, 0, size.width, size.height)
-                  styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable
-                    backing:NSBackingStoreBuffered
-                      defer:NO];
-    window.title = title;
-    window.alphaValue = 0.9;
-    window.movable = YES;                // Drag by the title bar.
-    window.hidesOnDeactivate = NO;       // Stay visible when another app is active.
-    window.releasedWhenClosed = NO;
-    window.delegate = self;
-
-    return window;
-}
 
 - (void)showWidget:(NSWindow *)window onRight:(BOOL)onRight {
     NSScreen *screen = _launcher.screen ?: NSScreen.mainScreen;
@@ -132,90 +125,65 @@ static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
             : NSMinX(area) + inset;
         [window setFrameTopLeftPoint:NSMakePoint(x, NSMaxY(area) - inset)];
     }
-    [window makeKeyAndOrderFront:nil];
 }
+- (void)toggleWidget:(NSButton *)sender {
+    NSString *widgetID = sender.identifier;
+    WidgetWindowController *controller = _widgets[widgetID];
 
-- (void)toggleClock:(NSButton *)sender {
-    if (_clockWindow.isVisible) {
-        [_clockWindow performClose:sender];
+    if (controller.window.isVisible) {
+        [controller.window performClose:sender];
         return;
     }
 
-    if (!_clockWindow) {
-        _clockWindow = [self newWidgetWindowWithTitle:@TIME_WIDGET
-                                                size:NSMakeSize(260, 80)];
-        _clockLabel = [NSTextField labelWithString:@""];
-        _clockLabel.alignment = NSTextAlignmentCenter;
-        _clockLabel.font = [NSFont monospacedDigitSystemFontOfSize:22
-                                                           weight:NSFontWeightMedium];
+    if (!controller) {
+        for (NSUInteger index = 0; index < _widgetTypes.count; index++) {
+            Class<WidgetDefinition> type = _widgetTypes[index];
+            if (![[type widgetID] isEqualToString:widgetID]) continue;
 
-        NSView *content = _clockWindow.contentView;
-        _clockLabel.translatesAutoresizingMaskIntoConstraints = NO;
-        [content addSubview:_clockLabel];
-        [NSLayoutConstraint activateConstraints:@[
-            [_clockLabel.centerXAnchor constraintEqualToAnchor:content.centerXAnchor],
-            [_clockLabel.centerYAnchor constraintEqualToAnchor:content.centerYAnchor]
-        ]];
+            controller = [[(Class)type alloc] init];
+            if (!controller) break;
 
-        _clockFormatter = [[NSDateFormatter alloc] init];
-        _clockFormatter.timeStyle = NSDateFormatterMediumStyle;
+            _widgets[widgetID] = controller;
+            controller.window.identifier = widgetID;
+
+            // Place each widget once so reopening it keeps its dragged position.
+            if (index < 2) {
+                [self showWidget:controller.window onRight:(index == 1)];
+            } else {
+                [controller.window center];
+            }
+
+            // Observe closure without taking over the widget's window delegate.
+            [NSNotificationCenter.defaultCenter
+                addObserver:self
+                   selector:@selector(widgetWindowWillClose:)
+                       name:NSWindowWillCloseNotification
+                     object:controller.window];
+            break;
+        }
     }
 
-    [self showWidget:_clockWindow onRight:NO];
-    sender.state = NSControlStateValueOn;
-    [self updateClock:nil];
-    
-    //make the time update automatically. NSTimer calls our "updateClock" method in its selector section every second.
-    _clockTimer = [NSTimer scheduledTimerWithTimeInterval:1.0
-                                                  target:self
-                                                selector:@selector(updateClock:)
-                                                userInfo:nil
-                                                 repeats:YES];
-}
-
-- (void)updateClock:(NSTimer *)timer {
-    _clockLabel.stringValue = [_clockFormatter stringFromDate:[NSDate date]];
-}
-
-- (void)toggleNotes:(NSButton *)sender {
-    if (_notesWindow.isVisible) {
-        [_notesWindow performClose:sender];
+    if (!controller) {
+        sender.state = NSControlStateValueOff;
         return;
     }
 
-    if (!_notesWindow) {
-        _notesWindow = [self newWidgetWindowWithTitle:@NOTES_WIDGET
-                                                size:NSMakeSize(320, 240)];
-        NSScrollView *scrollView = [NSTextView scrollableTextView];
-        NSTextView *editor = (NSTextView *)scrollView.documentView;
-        editor.richText = NO;
-        editor.font = [NSFont systemFontOfSize:14];
-        PinContent(_notesWindow, scrollView, 12);
-        _notesWindow.initialFirstResponder = editor;
-    }
-
-    [self showWidget:_notesWindow onRight:YES];
+    [controller showWindow:sender];
     sender.state = NSControlStateValueOn;
+}
+
+- (void)widgetWindowWillClose:(NSNotification *)notification {
+    NSWindow *window = notification.object;
+    _widgetButtons[window.identifier].state = NSControlStateValueOff;
 }
 
 - (void)windowWillClose:(NSNotification *)notification {
-    // The red close button, the launcher toggle, and ⌘W all reach here.
-    if (notification.object == _clockWindow) {
-        _clockButton.state = NSControlStateValueOff;
-        [_clockTimer invalidate];
-        _clockTimer = nil;
-    } else if (notification.object == _notesWindow) {
-        _notesButton.state = NSControlStateValueOff;
-    } else if (notification.object == _launcher) {
-        // Let AppKit finish closing the window before quitting.
+    if (notification.object == _launcher) {
+        // Let AppKit finish closing the launcher before quitting.
         dispatch_async(dispatch_get_main_queue(), ^{
             [NSApp terminate:nil];
         });
     }
-}
-
-- (void)applicationWillTerminate:(NSNotification *)notification {
-    [_clockTimer invalidate];
 }
 
 @end

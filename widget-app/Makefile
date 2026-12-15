@@ -12,7 +12,12 @@ APP := $(BUILD_DIR)/widget-app
 TEST := $(BUILD_DIR)/widgets-smoke-tests1
 
 # Add widget implementations here as we build more.
-SHARED_SOURCES := src/app/AppDelegate.mm
+SHARED_SOURCES := \
+	src/app/AppDelegate.mm \
+	src/app/widgets/WidgetWindowController.mm \
+	src/app/widgets/WidgetRegistry.mm \
+	src/app/widgets/notes/NotesWidgetController.mm \
+	src/app/widgets/time/TimeWidgetController.mm
 SHARED_OBJECTS := $(patsubst %.mm,$(OBJ_DIR)/%.o,$(SHARED_SOURCES))
 
 APP_OBJECTS := $(OBJ_DIR)/src/main.o $(SHARED_OBJECTS)
