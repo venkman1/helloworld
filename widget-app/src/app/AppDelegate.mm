@@ -1,7 +1,5 @@
 #import "AppDelegate.h"
 #import "widgets/WidgetRegistry.h"
-#define TIME_WIDGET "Time and Weather"
-#define NOTES_WIDGET "Notes"
 
 
 static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
@@ -90,6 +88,7 @@ static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
     _launcher.title = @"Widgets!";
     _launcher.contentMinSize = contentRect.size;
     _launcher.releasedWhenClosed = NO;
+    _launcher.alphaValue = 0.9;
     _launcher.delegate = self;
 
     // Keep the controls centered if the user enlarges the window.
