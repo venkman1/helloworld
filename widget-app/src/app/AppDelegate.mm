@@ -18,9 +18,9 @@ static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
 
 @implementation AppDelegate {
     NSWindow *_launcher;
-    NSTextField *_clockLabel;
-    NSDateFormatter *_clockFormatter;
-    NSTimer *_clockTimer;
+    //NSTextField *_clockLabel;
+    //NSDateFormatter *_clockFormatter;
+    //NSTimer *_clockTimer;
     NSArray<Class<WidgetDefinition>> *_widgetTypes;
     NSMutableDictionary<NSString *, WidgetWindowController *> *_widgets;
     NSMutableDictionary<NSString *, NSButton *> *_widgetButtons;
@@ -113,6 +113,27 @@ static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
     [NSApp activateIgnoringOtherApps:YES];
 }
 
+- (void)ShowOpacitySettings:(id) sender {
+    //show the opacity window here, with a slider to control opacity. Min opacity is 15%.
+    NSLog(@"opacity clicked");
+}
+
+- (void)RunOnStartupToggle:(NSMenuItem *) sender {
+    //checkbox to start app on launch
+    if(sender.state == NSControlStateValueOff) {
+        sender.state = NSControlStateValueOn;
+    } else {
+        sender.state = NSControlStateValueOff;
+    }
+}
+- (void)RunMinimizedToggle:(NSMenuItem *) sender {
+    //checkbox to start app minimized/in background on launch
+     if(sender.state == NSControlStateValueOff) {
+        sender.state = NSControlStateValueOn;
+    } else {
+        sender.state = NSControlStateValueOff;
+    }
+}
 
 - (void)showWidget:(NSWindow *)window onRight:(BOOL)onRight {
     NSScreen *screen = _launcher.screen ?: NSScreen.mainScreen;

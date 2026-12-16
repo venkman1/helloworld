@@ -23,6 +23,27 @@ static void InstallMenu(NSApplication *app) {
                        keyEquivalent:@"w"];
     [bar addItem:fileItem];
 
+    //adding the settings menu.
+    NSMenuItem *settingsItem = [[NSMenuItem alloc] init];
+    settingsItem.submenu = [[NSMenu alloc] initWithTitle:@"Settings"];
+    NSMenuItem *opacity = [settingsItem.submenu addItemWithTitle:@"Opacity (Global)" 
+                                   action:@selector(ShowOpacitySettings:)
+                                   keyEquivalent:@""]; //opacity control
+    opacity.target = app.delegate;
+    NSMenuItem *runOnStartup = [settingsItem.submenu addItemWithTitle:@"Run Widgets on Startup"
+                action:@selector(RunOnStartupToggle:)
+                keyEquivalent:@""];
+    runOnStartup.target = app.delegate;
+    runOnStartup.state = NSControlStateValueOff; //runonstartup checkbox
+
+    NSMenuItem *runMinimized = [settingsItem.submenu addItemWithTitle:@"Run Widgets in Background"
+                                    action:@selector(RunMinimizedToggle:)
+                                    keyEquivalent:@""];
+    runMinimized.state = NSControlStateValueOff; //runMinimized checkbox
+    runMinimized.target = app.delegate;
+
+    [bar addItem:settingsItem];
+
     app.mainMenu = bar;
 }
 
