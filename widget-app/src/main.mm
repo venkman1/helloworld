@@ -30,13 +30,23 @@ static void InstallMenu(NSApplication *app) {
                                    action:@selector(ShowOpacitySettings:)
                                    keyEquivalent:@""]; //opacity control
     opacity.target = app.delegate;
-    NSMenuItem *runOnStartup = [settingsItem.submenu addItemWithTitle:@"Run Widgets on Startup"
+
+
+    NSMenuItem *startupParent =
+    [settingsItem.submenu addItemWithTitle:@"Run on Startup"
+                           action:NULL
+                    keyEquivalent:@""];
+
+    NSMenu *startupMenu = [[NSMenu alloc] initWithTitle:@"Run on Startup"];
+    startupParent.submenu = startupMenu;
+    
+    NSMenuItem *runOnStartup = [startupMenu addItemWithTitle:@"Run Widgets on Startup"
                 action:@selector(RunOnStartupToggle:)
                 keyEquivalent:@""];
     runOnStartup.target = app.delegate;
     runOnStartup.state = NSControlStateValueOff; //runonstartup checkbox
 
-    NSMenuItem *runMinimized = [settingsItem.submenu addItemWithTitle:@"Run Widgets in Background"
+    NSMenuItem *runMinimized = [startupMenu addItemWithTitle:@"Run Widgets in Background"
                                     action:@selector(RunMinimizedToggle:)
                                     keyEquivalent:@""];
     runMinimized.state = NSControlStateValueOff; //runMinimized checkbox
