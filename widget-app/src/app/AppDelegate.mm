@@ -18,15 +18,46 @@ static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
 
 @implementation AppDelegate {
     NSWindow *_launcher;
-    //NSTextField *_clockLabel;
-    //NSDateFormatter *_clockFormatter;
-    //NSTimer *_clockTimer;
     NSArray<Class<WidgetDefinition>> *_widgetTypes;
     NSMutableDictionary<NSString *, WidgetWindowController *> *_widgets;
     NSMutableDictionary<NSString *, NSButton *> *_widgetButtons;
+    NSPanel *_opacityPanel;
+    NSSlider *_opacitySlider;
+    CGFloat _globalOpacity;
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
+    _globalOpacity = 0.9; //default value.
+
+    //Read local file for app settings. File is in "../resources/settings.wg", and contains a JSON with keys: opacity, runOnStartup, runMinimized.
+    NSURL *url = [NSURL fileURLWithPath:@"resources/settings.wg"];
+    NSError *error = nil;
+    NSData *bytes = [NSData dataWithContentsOfURL:url options:0 error:&error];
+
+    if (!bytes) {
+        NSLog(@"Could not read %@: %@", url.path, error.localizedDescription);
+    } else {
+        id parsed = [NSJSONSerialization JSONObjectWithData:bytes
+                                                    options:0
+                                                      error:&error];
+
+        if ([parsed isKindOfClass:NSDictionary.class]) {
+            NSDictionary *settings = parsed;
+            NSNumber *opacity = settings[@"opacity"];
+            NSLog(@"Settings read from file: %@", settings);
+            if ([opacity isKindOfClass:NSNumber.class] &&
+                opacity.doubleValue >= 0.0 && opacity.doubleValue <= 1.0) {
+                // Store this in a delegate property or ivar when you're ready
+                // to apply it to newly created widget windows.
+                _globalOpacity = opacity.doubleValue;
+            }
+        } else {
+            NSLog(@"Expected a JSON object in data.wg. %@",
+                  error.localizedDescription ?: @"Check the file contents.");
+        }
+    }
+    //End file reading operations
+
     NSScreen *screen = NSScreen.mainScreen;
 
     // Scale the outer padding slightly on larger displays.
@@ -34,7 +65,7 @@ static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
         ? MIN(28.0, MAX(16.0, NSWidth(screen.visibleFrame) * 0.015))
         : 20.0;
 
-    NSTextField *heading = [NSTextField labelWithString:@"Widgets!"];
+    NSTextField *heading = [NSTextField labelWithString:@"widgets!"];
     heading.font = [NSFont boldSystemFontOfSize:([NSFont systemFontSize] + 10)];
 
     heading.alignment = NSTextAlignmentCenter;
@@ -85,7 +116,7 @@ static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
                             NSWindowStyleMaskResizable
                     backing:NSBackingStoreBuffered
                       defer:NO];
-    _launcher.title = @"Widgets!";
+    _launcher.title = @"widgets!";
     _launcher.contentMinSize = contentRect.size;
     _launcher.releasedWhenClosed = NO;
     _launcher.alphaValue = 0.9;
@@ -115,8 +146,104 @@ static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
 
 - (void)ShowOpacitySettings:(id) sender {
     //show the opacity window here, with a slider to control opacity. Min opacity is 15%.
-    NSLog(@"opacity clicked");
+    //NSLog(@"opacity clicked");
+    _opacityPanel = [[NSPanel alloc]
+        initWithContentRect:NSMakeRect(0, 0, 240, 100)
+                  styleMask:NSWindowStyleMaskTitled |
+                            NSWindowStyleMaskClosable
+                    backing:NSBackingStoreBuffered
+                      defer:NO];
+
+    _opacityPanel.title = @"opacity";
+    _opacityPanel.releasedWhenClosed = NO;
+    _opacityPanel.floatingPanel = YES;
+
+    // Display percentages while storing opacity as a value between 0 and 1.
+    _opacitySlider = [NSSlider sliderWithValue:_globalOpacity * 100
+                                    minValue:20
+                                    maxValue:100
+                                       target:nil
+                                       action:NULL];
+
+    NSButton *save = [NSButton buttonWithTitle:@"save"
+                                       target:self
+                                       action:@selector(saveOpacity:)];
+
+    NSStackView *layout = [NSStackView stackViewWithViews:@[
+        _opacitySlider, save
+    ]];
+    layout.orientation = NSUserInterfaceLayoutOrientationVertical;
+    layout.alignment = NSLayoutAttributeCenterX;
+    layout.spacing = 12;
+    layout.translatesAutoresizingMaskIntoConstraints = NO;
+
+    NSView *content = _opacityPanel.contentView;
+    [content addSubview:layout];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [layout.centerXAnchor constraintEqualToAnchor:content.centerXAnchor],
+        [layout.centerYAnchor constraintEqualToAnchor:content.centerYAnchor],
+        [_opacitySlider.widthAnchor constraintEqualToConstant:200]
+    ]];
+
+    // Position the panel near the selected menu item.
+    NSPoint mouse = NSEvent.mouseLocation;
+    [_opacityPanel setFrameTopLeftPoint:NSMakePoint(mouse.x + 10, mouse.y)];
+    [_opacityPanel makeKeyAndOrderFront:nil];
 }
+
+- (void)saveOpacity:(id)sender {
+    CGFloat selectedOpacity = _opacitySlider.doubleValue / 100.0;
+
+    NSURL *url = [NSURL fileURLWithPath:@"resources/settings.wg"];
+    NSError *error = nil;
+
+    // Read the existing settings.
+    NSData *data = [NSData dataWithContentsOfURL:url options:0 error:&error];
+
+    if (!data) {
+        NSLog(@"Error reading settings: %@", error.localizedDescription);
+        return;
+    }
+
+    // Parse into a mutable dictionary so individual values can be modified.
+    id parsed = [NSJSONSerialization JSONObjectWithData:data
+                                                options:NSJSONReadingMutableContainers
+                                                  error:&error];
+
+    if (![parsed isKindOfClass:NSMutableDictionary.class]) {
+        NSLog(@"Invalid settings file");
+        return;
+    }
+
+    NSMutableDictionary *settings = parsed;
+    //settings[@"opacity"] = @(selectedOpacity);
+    settings[@"opacity"] = [NSDecimalNumber decimalNumberWithString:
+    [NSString stringWithFormat:@"%.2f", selectedOpacity]];
+
+    // Convert the updated dictionary back into JSON.
+    NSData *updatedData = [NSJSONSerialization dataWithJSONObject:settings
+                                                         options:NSJSONWritingPrettyPrinted
+                                                           error:&error];
+
+    // Atomically replace the settings file.
+    if (!updatedData ||
+        ![updatedData writeToURL:url options:NSDataWritingAtomic error:&error]) {
+        NSLog(@"Error saving settings: %@", error.localizedDescription);
+        return;
+    }
+
+    // Apply the successfully saved opacity.
+    _globalOpacity = selectedOpacity;
+
+    for (WidgetWindowController *controller in _widgets.allValues) {
+        controller.window.alphaValue = _globalOpacity;
+    }
+
+    NSLog(@"Saved opacity: %.2f", _globalOpacity);
+    [_opacityPanel close];
+}
+
 
 - (void)RunOnStartupToggle:(NSMenuItem *) sender {
     //checkbox to start app on launch
@@ -165,6 +292,7 @@ static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
 
             _widgets[widgetID] = controller;
             controller.window.identifier = widgetID;
+            controller.window.alphaValue = _globalOpacity;
 
             // Place each widget once so reopening it keeps its dragged position.
             if (index < 2) {
