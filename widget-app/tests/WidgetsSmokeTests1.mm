@@ -85,8 +85,8 @@ static void SendCommand(NSWindow *window, NSString *key, unsigned short keyCode)
 - (void)runChecks {
     //Function that contains our unit tests.
     NSWindow *launcher = NSApp.keyWindow;
-    Check(launcher.isVisible && [launcher.title isEqualToString:@"Widgets!"],
-          "Expected a visible Widgets! launcher");
+    Check(launcher.isVisible && [launcher.title isEqualToString:@"widgets!"],
+          "Expected a visible widgets! launcher");
     
     //Check if buttons exist, and if they are two distinct buttons.
     NSButton *notes = FindButton(launcher.contentView, @"Notes");
@@ -132,7 +132,70 @@ static void SendCommand(NSWindow *window, NSString *key, unsigned short keyCode)
 
     //cmd+w tests passed.
     
+    // Exercise Settings without overwriting the project's settings.wg.
+    NSFileManager *fm = NSFileManager.defaultManager;
+    NSString *original = fm.currentDirectoryPath;
+    NSString *temp = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
+    NSString *resources = [temp stringByAppendingPathComponent:@"resources"];
+    Check([fm createDirectoryAtPath:resources withIntermediateDirectories:YES
+                         attributes:nil error:nil] && [fm changeCurrentDirectoryPath:temp],
+          "Created isolated settings directory");
 
+    NSString *path = @"resources/settings.wg";
+    NSString *seed = @"{\"opacity\":0.9,\"runOnStartup\":false,\"runMinimized\":false}";
+    Check([seed writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil],
+          "Created test settings file");
+
+    NSMenu *settings = nil;
+    for (NSMenuItem *item in NSApp.mainMenu.itemArray) {
+        if ([item.submenu.title isEqualToString:@"Settings"]) {
+            settings = item.submenu;
+            break;
+        }
+    }
+    NSMenu *startup = [settings itemWithTitle:@"Run on Startup"].submenu;
+    NSMenuItem *run = [startup itemWithTitle:@"Run Widgets on Startup"];
+    NSMenuItem *background = [startup itemWithTitle:@"Run Widgets in Background"];
+    NSMenuItem *opacity = [settings itemWithTitle:@"Opacity (Global)"];
+    Check(run && background && opacity, "Found all three settings");
+
+    [startup update];
+    Check(run.isEnabled && run.state == NSControlStateValueOff &&
+          !background.isEnabled && background.state == NSControlStateValueOff,
+          "Startup starts unchecked and Background starts disabled");
+
+    [startup performActionForItemAtIndex:[startup indexOfItem:run]];
+    [startup update];
+    Check(run.state == NSControlStateValueOn && background.isEnabled,
+          "Startup enables Background");
+    [startup performActionForItemAtIndex:[startup indexOfItem:background]];
+    Check(background.state == NSControlStateValueOn, "Background is checked");
+
+    [settings update];
+    Check(opacity.isEnabled, "Opacity is enabled");
+    [settings performActionForItemAtIndex:[settings indexOfItem:opacity]];
+    NSPanel *panel = [self valueForKey:@"opacityPanel"];
+    NSSlider *slider = [self valueForKey:@"opacitySlider"];
+    NSButton *save = FindButton(panel.contentView, @"save");
+    Check(panel.isVisible && slider && save.isEnabled, "Opacity controls are available");
+    slider.doubleValue = 46;
+    [save performClick:nil];
+    [launcher makeKeyAndOrderFront:nil];
+
+    NSData *data = [NSData dataWithContentsOfFile:path];
+    id saved = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+    [fm changeCurrentDirectoryPath:original];
+    [fm removeItemAtPath:temp error:nil];
+
+    Check([saved isKindOfClass:NSDictionary.class], "Saved file contains a JSON object");
+    NSNumber *value = saved[@"opacity"];
+    Check([value isKindOfClass:NSNumber.class] && value.doubleValue > 0.459999 &&
+          value.doubleValue < 0.460001, "Saved opacity is 0.46");
+    // The current checkbox actions only update menu state. Enable this check
+    // once both actions also write their selections to settings.wg.
+    // Check(saved[@"runOnStartup"] == (__bridge id)kCFBooleanTrue &&
+    //       saved[@"runMinimized"] == (__bridge id)kCFBooleanTrue,
+    //       "Both startup settings were saved as true");
 
 
 

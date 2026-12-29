@@ -24,6 +24,8 @@ static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
     NSPanel *_opacityPanel;
     NSSlider *_opacitySlider;
     CGFloat _globalOpacity;
+    BOOL _runOnStartup;
+    BOOL _runMinimized;
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
@@ -44,18 +46,25 @@ static void PinContent(NSWindow *window, NSView *view, CGFloat inset) {
         if ([parsed isKindOfClass:NSDictionary.class]) {
             NSDictionary *settings = parsed;
             NSNumber *opacity = settings[@"opacity"];
+            BOOL startupSetting = settings[@"runOnStartup"];
+            BOOL minimizedSetting = settings[@"runMinimized"];
+
             NSLog(@"Settings read from file: %@", settings);
             if ([opacity isKindOfClass:NSNumber.class] &&
                 opacity.doubleValue >= 0.0 && opacity.doubleValue <= 1.0) {
-                // Store this in a delegate property or ivar when you're ready
-                // to apply it to newly created widget windows.
                 _globalOpacity = opacity.doubleValue;
+                _runOnStartup = startupSetting;
+                _runMinimized = minimizedSetting;
             }
         } else {
-            NSLog(@"Expected a JSON object in data.wg. %@",
+            NSLog(@"Expected a JSON object in settings.wg. %@",
                   error.localizedDescription ?: @"Check the file contents.");
         }
     }
+    NSLog(@"Opacity: %.2f, Run on Startup: %@, Run Minimized: %@",
+      _globalOpacity,
+      _runOnStartup ? @"YES" : @"NO",
+      _runMinimized ? @"YES" : @"NO");
     //End file reading operations
 
     NSScreen *screen = NSScreen.mainScreen;
