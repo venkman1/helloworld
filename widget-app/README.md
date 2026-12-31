@@ -1,14 +1,14 @@
 # Widgets!
 
-Widgets! is a lightweight macOS AppKit launcher for a clock and a scratchpad.
-Click **Time** or **Notes App** to open its widget. Click the same button
+Widgets! is a lightweight macOS AppKit launcher for a clock and a notepad.
+Click **Time** or **Notes** to open its widget. Click the same button
 again or use the widget's red close button to close it.
 
-Both widgets are draggable, use 90% opacity, and stay open when you switch
-apps. They cannot be minimized. Notes are kept until the app quits.
+Planned Functionality- The completed Notes and Time widgets will do the following.
 
-**⌘W** closes the focused window. Closing the launcher or pressing **⌘Q**
-quits the app.
+"Notes" will act as a translucent, hovering textbox to the right of the screen in its unfocused state. Upon clicking, the user will be able to add text or images to a note, which will get saved to disk. In the active state, previously created notes will be also be visible as a list on the left of the widget window.
+
+"Time" will be a widget that displays local time, date, weather as well as the times for two optional time zones which the user may choose. 
 
 ## Build and run
 
@@ -27,11 +27,8 @@ test app keep keyboard focus while it runs.
 
 ```sh
 make tests
-./build/widgets-smoke-tests1 cmd-w && ./build/widgets-smoke-tests1 cmd-q
+./build/widgets-smoke-tests1
 ```
-
-The tests check the launcher title and button labels, widget toggling, and
-the **⌘W** and **⌘Q** shortcuts.
 
 ## Clean
 
@@ -39,4 +36,4 @@ the **⌘W** and **⌘Q** shortcuts.
 make clean
 ```
 
-This removes both executables from `build/`.
+This removes executables and object files from `build/`.
